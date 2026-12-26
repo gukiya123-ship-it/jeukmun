@@ -2,7 +2,7 @@
  * 오디오는 사용자가 저장을 누르거나(자동 저장 포함) 받은 회차만 캐시되며, 캐시는 앱 셸 업데이트 때 지워지지 않습니다.
  * 캐시된 회차는 <audio>의 Range 요청에도 206 Partial Content로 응답해 오프라인 탐색(seek)을 지원합니다.
  */
-const VERSION = 'jeukmun-v1.0.0';
+const VERSION = 'jeukmun-v1.0.1';
 const SHELL_CACHE = 'jm-shell-' + VERSION;
 const IMG_CACHE = 'jm-img-v1';
 const AUDIO_CACHE = 'jm-audio-v1';

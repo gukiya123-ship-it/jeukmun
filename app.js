@@ -889,7 +889,7 @@
       '<section class="hero" aria-label="최신 회차">' +
         '<div class="hero-top"><span class="hero-new">최신 회차</span><span class="hero-date">' + fmtDate(e.date) + ' · ' + fmtDur(e.dur) + '</span></div>' +
         '<div class="hero-card">' +
-          '<div class="hero-art"><img src="' + esc(art) + '" alt="법륜스님의 즉문즉설 공식 커버" decoding="async" onerror="this.style.display=\'none\'"><span class="art-fallback">' + ico('lotus') + '</span></div>' +
+          '<div class="hero-art"><span class="art-fallback">' + ico('lotus') + '</span><img src="' + esc(art) + '" alt="법륜스님의 즉문즉설 공식 커버" decoding="async" onerror="this.style.display=\'none\'"></div>' +
           '<div>' +
             '<div class="ep-meta" style="margin:0 0 5px"><span class="cat-badge" style="--c:' + c.color + '">' + esc(c.name) + '</span>' + (e.n != null ? '<span>' + e.n + '회</span>' : '') + '</div>' +
             '<h1>' + esc(e.q) + '</h1>' +
