@@ -579,6 +579,8 @@ a { color: var(--accent-strong); }
 .tool-chip:hover { color: var(--text); border-color: var(--line-accent); }
 .tool-chip.is-on { color: var(--accent-strong); background: var(--accent-soft); border-color: var(--line-accent); }
 .tool-chip.is-done { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 36%, transparent); background: var(--rose-soft); }
+.tool-chip.is-fixing { box-shadow: 0 0 0 2px var(--accent-soft); }
+.tool-chip.is-fixing::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-strong); }
 .tool-chip .tc-run { color: var(--accent-strong); font-variant-numeric: tabular-nums; }
 
 .np-queue {

@@ -25,7 +25,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=1.0.1">
+  <link rel="stylesheet" href="./styles.css?v=1.0.2">
 </head>
 <body>
   <!-- SVG 아이콘 스프라이트 -->
@@ -59,6 +59,7 @@
       <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14.4 6-6 6 6"/></symbol>
       <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.6 6 6 6-6"/></symbol>
       <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4.5 12V9.4a2.4 2.4 0 0 1 2.4-2.4h10.4"/><path d="m14.6 4.2 2.8 2.8-2.8 2.8"/><path d="M19.5 12v2.6a2.4 2.4 0 0 1-2.4 2.4H6.7"/><path d="m9.4 19.8-2.8-2.8 2.8-2.8"/></symbol>
+      <symbol id="i-balance" viewBox="0 0 24 24"><path d="M4 9.4v5.2M20 9.4v5.2"/><path d="M7.8 12h8.4"/><path d="m10.2 9.6-2.4 2.4 2.4 2.4"/><path d="m13.8 9.6 2.4 2.4-2.4 2.4"/></symbol>
       <symbol id="i-repeat1" viewBox="0 0 24 24"><path d="M4.5 12V9.4a2.4 2.4 0 0 1 2.4-2.4h10.4"/><path d="m14.6 4.2 2.8 2.8-2.8 2.8"/><path d="M19.5 12v2.6a2.4 2.4 0 0 1-2.4 2.4H6.7"/><path d="m9.4 19.8-2.8-2.8 2.8-2.8"/><path d="M11.4 9.4 12.8 8.4v6.2" stroke-width="1.7"/></symbol>
       <symbol id="i-share" viewBox="0 0 24 24"><circle cx="17.4" cy="5.6" r="2.4"/><circle cx="6.4" cy="12" r="2.4"/><circle cx="17.4" cy="18.4" r="2.4"/><path d="m8.5 10.8 6.8-4M8.5 13.2l6.8 4"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></symbol>
@@ -248,6 +249,7 @@
           <button type="button" class="tool-chip" id="npSpeed"><svg><use href="#i-speed"/></svg><span id="npSpeedLabel">1.0×</span></button>
           <button type="button" class="tool-chip" id="npTimer"><svg><use href="#i-timer"/></svg><span id="npTimerLabel">수면 타이머</span></button>
           <button type="button" class="tool-chip" id="npRepeat"><svg><use href="#i-repeat"/></svg><span id="npRepeatLabel">반복 끔</span></button>
+          <button type="button" class="tool-chip is-on" id="npBalance" aria-pressed="true" aria-label="한쪽만 나오는 소리를 양쪽으로 듣기"><svg><use href="#i-balance"/></svg><span id="npBalanceLabel">양쪽 듣기</span></button>
           <button type="button" class="tool-chip" id="npPlaylist"><svg><use href="#i-plus"/></svg><span>모음집</span></button>
           <button type="button" class="tool-chip" id="npOffline"><svg><use href="#i-download"/></svg><span id="npOfflineLabel">오프라인 저장</span></button>
         </div>
@@ -444,6 +446,6 @@
 
   <audio id="audio" preload="metadata" playsinline></audio>
 
-  <script src="./app.js?v=1.0.1" defer></script>
+  <script src="./app.js?v=1.0.2" defer></script>
 </body>
 </html>

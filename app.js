@@ -38,7 +38,7 @@
       .map((p) => ({ id: p.id, name: p.name, ids: Array.isArray(p.ids) ? p.ids : [], createdAt: p.createdAt || Date.now() })),
     progress: store.get(STORE.prog, {}) || {},
     done: new Set((store.get(STORE.done, []) || []).filter((x) => typeof x === 'string')),
-    settings: Object.assign({ auto: true }, store.get(STORE.set, {}) || {}),
+    settings: Object.assign({ auto: true, balance: true }, store.get(STORE.set, {}) || {}),
     player: { id: null, queue: [], qi: -1, qlabel: '', playing: false, speed: 1, repeat: 'off', pendingResume: 0, lastSave: 0, seekHeld: false },
     sleep: { mode: null, endsAt: 0, interval: null },
     libSeg: 'like', playlistOpen: null,
@@ -244,6 +244,137 @@
   // ───────────── 오디오 재생 ─────────────
   const audio = $('#audio');
   audio.preload = 'metadata';
+  // 한쪽 채널만 들리는 회차를 바로잡으려면 Web Audio로 채널을 나눠 읽어야 한다.
+  // 정토회 Libsyn 서버는 ACAO:* 를 보내므로 crossOrigin='anonymous' 로도 재생·탐색이 그대로 된다.
+  try { audio.crossOrigin = 'anonymous'; } catch (err) {}
+
+  // ───────────── 한쪽만 나오는 회차 자동 밸런스 (Web Audio) ─────────────
+  // 일부 회차(2026-12 제2897~2905회 등)는 원본 MP3 자체가 오른쪽 채널을 −25 dB 정도 눌러 놓아 이어폰에서 왼쪽만 들린다.
+  // 재생 중 채널별 레벨을 재서 한쪽이 6 dB 이상 작아지면 더 큰 채널을 좌우 양쪽에 똑같이 보내고, 균형이 돌아오면 원래 스테레오로 되돌린다.
+  const BAL = { BR: 6, DOWN: 2.5, ALPHA: 0.45, NEED: 3, TICK: 450 };
+  const bal = {
+    ctx: null, src: null, merger: null, failed: false, g: null,
+    anL: null, anR: null, outL: null, outR: null, outSplit: null, buf: null,
+    mode: 'stereo', emaL: 0, emaR: 0, cand: 'stereo', candN: 0, timer: null, announced: false,
+  };
+  function balGainSet(node, v, instant) {
+    if (!node || !bal.ctx) return;
+    try {
+      if (instant) node.gain.value = v;
+      else node.gain.setTargetAtTime(v, bal.ctx.currentTime, 0.04);
+    } catch (err) { try { node.gain.value = v; } catch (e2) {} }
+  }
+  function applyBalanceMode(mode, instant) {
+    bal.mode = mode;
+    if (bal.g) {
+      const map = mode === 'L' ? { LL: 1, LR: 1, RL: 0, RR: 0 }
+        : mode === 'R' ? { LL: 0, LR: 0, RL: 1, RR: 1 }
+          : { LL: 1, LR: 0, RL: 0, RR: 1 };
+      for (const k in map) balGainSet(bal.g[k], map[k], instant);
+    }
+    const chip = $('#npBalance');
+    if (chip) chip.classList.toggle('is-fixing', !!S.settings.balance && mode !== 'stereo');
+  }
+  function ensureBalanceGraph() {
+    if (bal.ctx || bal.failed) return bal.ctx;
+    if (!S.settings.balance) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { bal.failed = true; return null; }
+    try {
+      const ctx = new AC();
+      const src = ctx.createMediaElementSource(audio);
+      // 안전빵: 채널 분리 그래프를 다 만들기 전에 실패해도 소리가 끊기지 않도록 직접 연결해 두고,
+      // 그래프가 완성되면 직접 연결만 뗀다.
+      src.connect(ctx.destination);
+      const split = ctx.createChannelSplitter(2);
+      const merger = ctx.createChannelMerger(2);
+      const gLL = ctx.createGain(), gLR = ctx.createGain(), gRL = ctx.createGain(), gRR = ctx.createGain();
+      src.connect(split);
+      split.connect(gLL, 0); split.connect(gLR, 0); split.connect(gRL, 1); split.connect(gRR, 1);
+      gLL.connect(merger, 0, 0); gRL.connect(merger, 0, 0); gLR.connect(merger, 0, 1); gRR.connect(merger, 0, 1);
+      merger.connect(ctx.destination);
+      try { src.disconnect(ctx.destination); } catch (e0) {}
+      const anL = ctx.createAnalyser(), anR = ctx.createAnalyser();
+      anL.fftSize = 4096; anR.fftSize = 4096; anL.smoothingTimeConstant = 0; anR.smoothingTimeConstant = 0;
+      split.connect(anL, 0); split.connect(anR, 1);
+      // 출력 좌/우 계측(검증용 — destination에는 연결하지 않음)
+      const outSplit = ctx.createChannelSplitter(2);
+      const outL = ctx.createAnalyser(), outR = ctx.createAnalyser();
+      outL.fftSize = 4096; outR.fftSize = 4096;
+      merger.connect(outSplit); outSplit.connect(outL, 0); outSplit.connect(outR, 1);
+      bal.ctx = ctx; bal.src = src; bal.merger = merger;
+      bal.g = { LL: gLL, LR: gLR, RL: gRL, RR: gRR };
+      bal.anL = anL; bal.anR = anR; bal.outL = outL; bal.outR = outR; bal.outSplit = outSplit;
+      bal.buf = new Float32Array(4096);
+      applyBalanceMode('stereo', true);
+      if (!bal.timer) bal.timer = setInterval(balanceTick, BAL.TICK);
+      return ctx;
+    } catch (err) { bal.failed = true; return null; }
+  }
+  function balanceResume() {
+    const ctx = ensureBalanceGraph();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+  function analyserRms(an, buf) {
+    if (!an) return -120;
+    an.getFloatTimeDomainData(buf);
+    let s = 0;
+    for (let i = 0; i < buf.length; i++) { const v = buf[i]; s += v * v; }
+    return 10 * Math.log10(s / buf.length + 1e-12);
+  }
+  function balanceTick() {
+    if (!bal.ctx || !S.settings.balance) return;
+    if (audio.paused || audio.readyState < 2) return;
+    const dbL = analyserRms(bal.anL, bal.buf), dbR = analyserRms(bal.anR, bal.buf);
+    if (Math.max(dbL, dbR) < -50) return; // 사실상 무음 구간이면 판단 보류
+    const msL = Math.pow(10, dbL / 10), msR = Math.pow(10, dbR / 10);
+    if (bal.emaL === 0 && bal.emaR === 0) { bal.emaL = msL; bal.emaR = msR; }
+    else { bal.emaL = bal.emaL * (1 - BAL.ALPHA) + msL * BAL.ALPHA; bal.emaR = bal.emaR * (1 - BAL.ALPHA) + msR * BAL.ALPHA; }
+    const eL = 10 * Math.log10(bal.emaL + 1e-12), eR = 10 * Math.log10(bal.emaR + 1e-12);
+    if (Math.max(eL, eR) < -50) return;
+    const diff = eL - eR;
+    let cand = null;
+    if (diff >= BAL.BR) cand = 'L';
+    else if (diff <= -BAL.BR) cand = 'R';
+    else if (Math.abs(diff) <= BAL.DOWN) cand = 'stereo';
+    if (!cand) { bal.candN = 0; return; }
+    if (cand === bal.cand) bal.candN += 1; else { bal.cand = cand; bal.candN = 1; }
+    if (bal.candN < BAL.NEED) return;
+    if (cand !== bal.mode) {
+      applyBalanceMode(cand);
+      if (cand !== 'stereo' && !bal.announced) { bal.announced = true; toast('한쪽으로만 나오던 소리를 양쪽으로 맞췄어요'); }
+    }
+  }
+  function balanceState() {
+    return {
+      enabled: !!S.settings.balance, mode: bal.mode, failed: bal.failed,
+      ctx: bal.ctx ? bal.ctx.state : null,
+      diff: (bal.emaL || bal.emaR) ? 10 * Math.log10((bal.emaL + 1e-12) / (bal.emaR + 1e-12)) : null,
+    };
+  }
+  function balanceLevels() {
+    if (!bal.ctx) return null;
+    const b1 = new Float32Array(bal.anL.fftSize), b2 = new Float32Array(bal.outL.fftSize);
+    return { srcL: analyserRms(bal.anL, b1), srcR: analyserRms(bal.anR, b1), outL: analyserRms(bal.outL, b2), outR: analyserRms(bal.outR, b2), mode: bal.mode };
+  }
+  function toggleBalance() {
+    S.settings.balance = !S.settings.balance;
+    store.set(STORE.set, S.settings);
+    if (!S.settings.balance) { bal.emaL = 0; bal.emaR = 0; bal.candN = 0; if (bal.ctx) applyBalanceMode('stereo'); }
+    else { balanceResume(); }
+    updateBalanceChip();
+    toast(S.settings.balance ? '양쪽 듣기를 켰어요 · 한쪽만 나오는 회차를 양쪽으로 맞춰요' : '양쪽 듣기를 껐어요 · 원본 채널 그대로 재생해요');
+  }
+  function updateBalanceChip() {
+    const chip = $('#npBalance');
+    if (!chip) return;
+    const on = !!S.settings.balance;
+    chip.classList.toggle('is-on', on);
+    chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    chip.classList.toggle('is-fixing', on && bal.mode !== 'stereo');
+    const lab = $('#npBalanceLabel');
+    if (lab) lab.textContent = on ? '양쪽 듣기' : '양쪽 듣기 끔';
+  }
 
   function playFromList(listEl, id) {
     const key = listEl && listEl.dataset.listkey;
@@ -289,6 +420,7 @@
         playFailToast();
         updatePlayerUI();
       });
+      balanceResume();
     }
     syncQueueMeta();
     updatePlayerUI();
@@ -305,7 +437,7 @@
     if (!S.player.id) { toast('먼저 들을 회차를 골라 주세요'); return; }
     if (audio.paused) {
       if (!audio.src) loadEpisode(S.player.id, { autoplay: true });
-      else { const p = audio.play(); if (p && p.catch) p.catch(() => { playFailToast(); }); }
+      else { if (S.settings.balance) balanceResume(); const p = audio.play(); if (p && p.catch) p.catch(() => { playFailToast(); }); }
     } else {
       audio.pause();
     }
@@ -474,7 +606,7 @@
   }
 
   // ───────────── 오디오 이벤트 ─────────────
-  audio.addEventListener('play', () => { S.player.playing = true; updatePlayUI(); updateMediaSessionState(); });
+  audio.addEventListener('play', () => { S.player.playing = true; updatePlayUI(); updateMediaSessionState(); if (S.settings.balance) balanceResume(); });
   audio.addEventListener('pause', () => { S.player.playing = false; saveProgressNow(); updatePlayUI(); updateMediaSessionState(); });
   audio.addEventListener('playing', () => { S.player.playing = true; updatePlayUI(); });
   audio.addEventListener('waiting', () => { S.player.playing = true; updatePlayUI(); });
@@ -592,6 +724,7 @@
     $('#npQueueLabel').textContent = S.player.qlabel || '재생 목록';
     $('#npQueueNow').textContent = S.player.queue.length ? (S.player.qi + 1) + ' / ' + S.player.queue.length + ' · ' + e.q : e.q;
     $('#npSpeedLabel').textContent = (S.player.speed === 1 ? '1.0' : String(S.player.speed)) + '×';
+    updateBalanceChip();
     $('#npRepeatLabel').textContent = S.player.repeat === 'all' ? '전체 반복' : S.player.repeat === 'one' ? '한 회 반복' : '반복 끔';
     $('#npRepeat').classList.toggle('is-on', S.player.repeat !== 'off');
     $('#npRepeat').querySelector('use').setAttribute('href', S.player.repeat === 'one' ? '#i-repeat1' : '#i-repeat');
@@ -1454,6 +1587,7 @@
       return;
     }
     // 플레이어 툴
+    if (t.closest('#npBalance')) { toggleBalance(); return; }
     if (t.closest('#npSpeed')) { markSpeedSheet(); openSheet('#sheetSpeed'); return; }
     const spd = t.closest('[data-speed]');
     if (spd) { setSpeed(parseFloat(spd.dataset.speed)); closeSheets(); return; }
@@ -1669,7 +1803,7 @@
       if (sp.get('tab') && ['home', 'cats', 'player', 'lib'].includes(sp.get('tab'))) showTab(sp.get('tab'));
     } catch (e) {}
     // 외부에서 상태 확인용
-    window.__jm = { S: S, audio: audio, playQueue: playQueue, loadEpisode: loadEpisode, setTheme: setTheme, showTab: showTab, saveEpisode: saveEpisode, deleteSaved: deleteSaved, startBulk: startBulk, setSleep: setSleep, openCollection: openCollection, state: () => ({ tab: S.tab, sort: S.sort, likes: Array.from(S.likes), playlists: S.playlists, progress: S.progress, done: Array.from(S.done), saved: Array.from(S.offline.saved), bulk: S.offline.bulk ? { done: S.offline.bulk.done, total: S.offline.bulk.total, active: S.offline.bulk.active } : null, player: { id: S.player.id, qi: S.player.qi, qlen: S.player.queue.length, qlabel: S.player.qlabel, speed: S.player.speed, repeat: S.player.repeat, playing: S.player.playing }, sleep: { mode: S.sleep.mode, endsAt: S.sleep.endsAt }, theme: S.theme }), loaded: true };
+    window.__jm = { S: S, audio: audio, playQueue: playQueue, loadEpisode: loadEpisode, setTheme: setTheme, showTab: showTab, saveEpisode: saveEpisode, deleteSaved: deleteSaved, startBulk: startBulk, setSleep: setSleep, openCollection: openCollection, toggleBalance: toggleBalance, balance: { state: balanceState, levels: balanceLevels }, state: () => ({ tab: S.tab, sort: S.sort, likes: Array.from(S.likes), playlists: S.playlists, progress: S.progress, done: Array.from(S.done), saved: Array.from(S.offline.saved), bulk: S.offline.bulk ? { done: S.offline.bulk.done, total: S.offline.bulk.total, active: S.offline.bulk.active } : null, player: { id: S.player.id, qi: S.player.qi, qlen: S.player.queue.length, qlabel: S.player.qlabel, speed: S.player.speed, repeat: S.player.repeat, playing: S.player.playing }, sleep: { mode: S.sleep.mode, endsAt: S.sleep.endsAt }, theme: S.theme }), loaded: true };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

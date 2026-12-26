@@ -2,7 +2,7 @@
  * 오디오는 사용자가 저장을 누르거나(자동 저장 포함) 받은 회차만 캐시되며, 캐시는 앱 셸 업데이트 때 지워지지 않습니다.
  * 캐시된 회차는 <audio>의 Range 요청에도 206 Partial Content로 응답해 오프라인 탐색(seek)을 지원합니다.
  */
-const VERSION = 'jeukmun-v1.0.1';
+const VERSION = 'jeukmun-v1.0.2';
 const SHELL_CACHE = 'jm-shell-' + VERSION;
 const IMG_CACHE = 'jm-img-v1';
 const AUDIO_CACHE = 'jm-audio-v1';
@@ -81,10 +81,12 @@ async function serveAudio(request) {
       if (range) opt.headers = { Range: range };
       const res = await fetch(request.url, opt);
       const h = new Headers();
-      ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'].forEach((k) => {
+      ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'access-control-allow-origin', 'access-control-expose-headers'].forEach((k) => {
         const v = res.headers.get(k);
         if (v) h.set(k, v);
       });
+      if (!h.has('access-control-allow-origin')) h.set('Access-Control-Allow-Origin', '*');
+      if (!h.has('access-control-expose-headers')) h.set('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
       if (!h.has('accept-ranges')) h.set('Accept-Ranges', 'bytes');
       if (res.status === 200 || res.status === 206) {
         return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
@@ -99,7 +101,10 @@ async function serveAudio(request) {
   const baseHeaders = {
     'Content-Type': 'audio/mpeg',
     'Accept-Ranges': 'bytes',
-    'Cache-Control': 'no-store'
+    'Cache-Control': 'no-store',
+    // <audio crossOrigin="anonymous"> 로 재생하는 페이지가 캐시 응답도 CORS 허용으로 받도록
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges'
   };
   const rangeHeader = request.headers.get('range');
   if (rangeHeader) {
