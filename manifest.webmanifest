@@ -1,0 +1,26 @@
+{
+  "id": "/jeukmun/",
+  "name": "즉문즉설 — 법륜스님의 즉문즉설",
+  "short_name": "즉문즉설",
+  "description": "법륜스님의 즉문즉설 공식 팟캐스트를 마음·인간관계·진로·가족 등 10개 주제로 골라 듣는 앱. 이어 듣기, 나만의 모음집, 오프라인 저장을 지원합니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0b0908",
+  "theme_color": "#0b0908",
+  "categories": ["lifestyle", "education", "music"],
+  "icons": [
+    { "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "카테고리 둘러보기", "short_name": "카테고리", "description": "10개 주제로 나눈 즉문즉설 목록", "url": "./?tab=cats", "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "보관함", "short_name": "보관함", "description": "좋아요·이어 듣기·모음집·오프라인", "url": "./?tab=lib", "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "재생 화면", "short_name": "재생", "description": "지금 듣던 회차 이어서", "url": "./?tab=player", "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
