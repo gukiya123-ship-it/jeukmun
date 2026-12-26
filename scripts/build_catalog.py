@@ -428,6 +428,15 @@ def main():
         'categories': cats_out,
         'topics': topics_out,
     }
+    # 바뀐 회차가 없으면 generatedAt을 유지해 불필요한 일일 커밋을 만들지 않는다
+    try:
+        import os
+        if os.path.exists(OUT):
+            old = json.load(open(OUT, encoding='utf-8'))
+            if old.get('episodes') == eps and old.get('meta', {}).get('generatedAt'):
+                meta['generatedAt'] = old['meta']['generatedAt']
+    except Exception:
+        pass
     out = {'meta': meta, 'episodes': eps}
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
